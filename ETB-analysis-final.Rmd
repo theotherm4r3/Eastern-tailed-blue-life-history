@@ -1,0 +1,369 @@
+---
+title: "ETB analysis"
+output: pdf_document
+date: "2025-12-05"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r libraries}
+library(dplyr)
+library(tidyr)
+library(tidyverse)
+library(ggResidpanel)
+library(outliers)
+library(car)
+library(emmeans)
+library(MASS)
+library(knitr)
+library(mclust)
+library(ggridges)
+library(ggplot2)
+library(gridExtra)
+library(introdataviz)
+library(ggbeeswarm)
+library(lubridate)
+
+
+```
+
+# Preparing lifestage data
+```{r data prep}
+df<-read.csv("ETB_Data_v6_allpupated.csv",stringsAsFactors=FALSE)
+
+#drop 0 colony (dead first instars; head capsule data only)
+df <- df[df$Colony_ID != "firstinstars.2025", ]
+
+#set data type of date hatched and date of data collection to date
+df$Date_hatch<-as.Date(df$Date_hatch,format="%m/%d/%Y")
+df$Date_collected <-as.Date(df$Date_collected,format="%m/%d/%Y")
+
+#create new column for days between each measurement and hatching date
+df$Days_Diff<-df$Date_collected-df$Date_hatch
+df$Days_Diff<-as.numeric(df$Days_Diff)
+
+#set other measured variables (length, width, weight, surface area) to numeric
+df$Length_mm<-as.numeric(df$Length_mm)
+df$Width_mm<-as.numeric(df$Width_mm)
+df$Weight_mg<-as.numeric(df$Weight_mg)
+df$head_capsule_mm<-as.numeric(df$head_capsule_mm)
+#calculate surface area (cylinder; 2pi*r*l + 2pi(r^2))
+df$radius_mm <- df$Width_mm / 2
+df$surface_area_mm2 <- 2*pi*df$radius_mm*df$Length_mm + 2*pi*(df$radius_mm^2)
+
+#clean Instar col by removing whitespace
+df$Instar <- trimws(df$Instar)     
+df$Instar <- tolower(df$Instar)
+
+head(df)
+summary(df)
+write.csv(df, "days_diff_updated.csv", row.names = FALSE)
+
+# df_check <- df %>%
+#   filter(Colony_ID == "F1.07.02.2025", Larva_num %in% c(1, 2), Instar %in% c("1st", "2nd", "3rd", "4th", "pupa", "adult")) %>%
+#   arrange(Colony_ID, Larva_num, Date_collected) %>%
+#   group_by(Colony_ID, Larva_num) %>%
+#   summarise(
+#       second_days  = first(Days_Diff[Instar == "2nd"], default = NA_real_),
+#     third_days   = first(Days_Diff[Instar == "3rd"],  default = NA_real_),
+#     fourth_days  = first(Days_Diff[Instar == "4th"], default = NA_real_),
+#     pupa_days  = first(Days_Diff[Instar == "pupa"], default = NA_real_),
+#     emergence_days  = first(Days_Diff[Instar == "adult"], default = NA_real_))
+# 
+# df_check
+
+
+```
+
+# Lifestage duration analysis
+```{r lifestage_duration}
+larval_durations <- df %>%
+  #sort each larva's reading from earliest to latest (for next step, so we can select the earliest reading)
+  filter(Instar %in% c("1st", "2nd", "3rd", "4th", "prepupa", "pupa", "adult")) %>%
+  #order by colony, larva_num, and date; should allow selection of earliest date of measurement per lifestage
+  arrange(Colony_ID, Larva_num, Date_collected) %>%
+  #get each individual larva
+  group_by(Colony_ID, Larva_num) %>%
+  summarise(
+    sex = first(na.omit(Sex_adultonly)),
+    #extract each instar's date of appearance (first one found) or na if that instar days_diff doesn't exist
+    second_days  = first(Days_Diff[Instar == "2nd"], default = NA_real_),
+    third_days   = first(Days_Diff[Instar == "3rd"],  default = NA_real_),
+    fourth_days  = first(Days_Diff[Instar == "4th"], default = NA_real_),
+    prepupa_days  = first(Days_Diff[Instar == "prepupa"], default = NA_real_),
+    pupa_days  = first(Days_Diff[Instar == "pupa"], default = NA_real_),
+    emergence_days  = first(Days_Diff[Instar == "adult"], default = NA_real_),
+   #calc days diff for each stage
+   #sets NA if start or end date is not available for that period
+    hatching_to_second = second_days,
+    second_to_third = third_days  - second_days,
+    third_to_fourth = fourth_days - third_days,
+    fourth_to_pupa = pupa_days - fourth_days,
+    prepupa_to_pupa = pupa_days - prepupa_days,
+    pupa_to_adult = emergence_days - pupa_days,
+    hatching_to_adult = emergence_days
+   )
+  #keep one entry per larva
+  #distinct(Colony_ID, Larva_num, .keep_all = TRUE) 
+  #remove larvae that didn't emerge
+  #filter(pupa_to_adult != "NA")
+larval_durations
+
+#save the larvae that emerged successfully for later pupal length/width/weight calculations
+emerged_pupa <- larval_durations[!is.na(larval_durations$emergence_days), ]
+
+#print.data.frame(larval_durations)
+write.csv(larval_durations, "larval_durations.csv", row.names = FALSE)
+
+#summary stats for first instar
+first_duration <- larval_durations %>%
+  ungroup() %>%
+  summarise(
+    first_mean = mean(hatching_to_second,na.rm=TRUE),
+    first_sd = sd(hatching_to_second,na.rm=TRUE),
+    first_min = min(hatching_to_second,na.rm=TRUE),
+    first_max = max(hatching_to_second,na.rm=TRUE),
+    first_n = sum(!is.na(hatching_to_second))
+  )
+
+#summary stats for second instar
+second_duration <- larval_durations %>%
+  ungroup() %>%
+  summarise(
+    second_mean = mean(second_to_third,na.rm=TRUE),
+    second_sd = sd(second_to_third,na.rm=TRUE),
+    second_min = min(second_to_third,na.rm=TRUE),
+    second_max = max(second_to_third,na.rm=TRUE),
+    second_n = sum(!is.na(second_to_third))
+  )
+
+#summary stats for third instar
+third_duration <- larval_durations %>%
+  ungroup() %>%
+  summarise(
+    third_mean = mean(third_to_fourth,na.rm=TRUE),
+    third_sd = sd(third_to_fourth,na.rm=TRUE),
+    third_min = min(third_to_fourth,na.rm=TRUE),
+    third_max = max(third_to_fourth,na.rm=TRUE),
+    third_n = sum(!is.na(third_to_fourth))
+  )
+
+#summary stats for fourth instar
+fourth_duration <- larval_durations %>%
+  ungroup() %>%
+  summarise(
+    fourth_mean = mean(fourth_to_pupa, na.rm=TRUE),
+    fourth_sd = sd(fourth_to_pupa, na.rm=TRUE),
+    fourth_min = min(fourth_to_pupa, na.rm=TRUE),
+    fourth_max = max(fourth_to_pupa, na.rm=TRUE),
+    fourth_n = sum(!is.na(fourth_to_pupa))
+  )
+
+#summary stats for prepupa
+prepupa_duration <- larval_durations %>%
+  ungroup() %>%
+  summarise(
+    prepupa_mean = mean(prepupa_to_pupa, na.rm=TRUE),
+    prepupa_sd = sd(prepupa_to_pupa, na.rm=TRUE),
+    prepupa_min = min(prepupa_to_pupa, na.rm=TRUE),
+    prepupa_max = max(prepupa_to_pupa, na.rm=TRUE),
+    prepupa_n = sum(!is.na(prepupa_to_pupa))
+  )
+
+#summary stats from hatching to pupation
+overall_larva_duration <- larval_durations %>%
+  ungroup() %>%
+  summarise(
+    overall_mean = mean(pupa_days, na.rm=TRUE),
+    overall_sd = sd(pupa_days, na.rm=TRUE),
+    overall_min = min(pupa_days, na.rm=TRUE),
+    overall_max = max(pupa_days, na.rm=TRUE),
+    overall_n = sum(!is.na(pupa_days))
+  )
+
+#summary stats for pupa -- emerged only
+pupa_duration <- larval_durations %>%
+  ungroup() %>%
+  summarise(
+    #automatically excludes any pupa that did not
+    #successfully emerge by only including non-NA durations
+    pupa_mean = mean(pupa_to_adult, na.rm=TRUE),
+    pupa_sd = sd(pupa_to_adult, na.rm=TRUE),
+    pupa_min = min(pupa_to_adult, na.rm=TRUE),
+    pupa_max = max(pupa_to_adult, na.rm=TRUE),
+    pupa_n = sum(!is.na(pupa_to_adult))
+  )
+
+#summary stats from hatching to emergence -- emerged only
+overall_duration <- larval_durations %>%
+  ungroup() %>%
+  summarise(
+    #automatically excludes any pupa that did not
+    #successfully emerge by only including non-NA durations
+    overall_mean = mean(hatching_to_adult, na.rm=TRUE),
+    overall_sd = sd(hatching_to_adult, na.rm=TRUE),
+    overall_min = min(hatching_to_adult, na.rm=TRUE),
+    overall_max = max(hatching_to_adult, na.rm=TRUE),
+    overall_n = sum(!is.na(hatching_to_adult)),
+    mean_female = mean(hatching_to_adult, na.rm=TRUE),
+  )
+
+overall_duration_by_sex <- larval_durations %>%
+  ungroup() %>%
+  group_by(sex) %>%
+  summarise(
+    mean_days = mean(hatching_to_adult, na.rm = TRUE),
+    n = n()
+  )
+
+print.data.frame(first_duration)
+print.data.frame(second_duration)
+print.data.frame(third_duration)
+print.data.frame(fourth_duration)
+print.data.frame(overall_larva_duration)
+print.data.frame(prepupa_duration)
+print.data.frame(pupa_duration)
+print.data.frame(overall_duration)
+print.data.frame(overall_duration_by_sex)
+
+```
+
+# Length, width, and weight summary stats for larvae and pupa
+```{r length_width_weight}
+df$Instar<-factor(df$Instar,levels=c("1st","2nd","3rd","4th", "prepupa", "pupa", "adult"))
+
+#larvae -- use all data (all successfully pupated)
+weight_summarized <- df %>%
+ filter(Instar %in% c("1st","2nd","3rd","4th")) %>%
+ group_by(Instar)%>%
+ summarise(
+   #weight
+   weight_mean=mean(Weight_mg,na.rm=TRUE),
+   weight_sd =sd(Weight_mg,na.rm=TRUE),
+   weight_min = min(Weight_mg,na.rm=TRUE),
+   weight_max = max(Weight_mg,na.rm=TRUE),
+   weight_n = sum(!is.na(Weight_mg))
+ )
+
+length_summarized <- df %>%
+ filter(Instar %in% c("1st","2nd","3rd","4th")) %>%
+ group_by(Instar)%>%
+ summarise(
+   #length
+   length_mean=mean(Length_mm,na.rm=TRUE),
+   length_sd =sd(Length_mm,na.rm=TRUE),
+   length_min = min(Length_mm,na.rm=TRUE),
+   length_max = max(Length_mm,na.rm=TRUE),
+   length_n = sum(!is.na(Length_mm))
+ )
+
+width_summarized <- df %>%
+ filter(Instar %in% c("1st","2nd","3rd","4th")) %>%
+ group_by(Instar)%>%
+ summarise(
+   #width
+   width_mean=mean(Width_mm,na.rm=TRUE),
+   width_sd =sd(Width_mm,na.rm=TRUE),
+   width_min = min(Width_mm,na.rm=TRUE),
+   width_max = max(Width_mm,na.rm=TRUE),
+   width_n = sum(!is.na(Width_mm))
+ )
+
+surface_area_summarized <- df %>%
+ filter(Instar %in% c("1st","2nd","3rd","4th")) %>%
+ group_by(Instar)%>%
+ summarise(
+   #surface area
+   sa_mean=mean(surface_area_mm2,na.rm=TRUE),
+   sa_sd =sd(surface_area_mm2,na.rm=TRUE),
+   sa_min = min(surface_area_mm2,na.rm=TRUE),
+   sa_max = max(surface_area_mm2,na.rm=TRUE),
+   sa_n = sum(!is.na(surface_area_mm2))
+ )
+
+print.data.frame(weight_summarized)
+print.data.frame(length_summarized)
+print.data.frame(width_summarized)
+print.data.frame(surface_area_summarized)
+
+
+#pupa -- use only successfully emerged pupa
+#select only pupa with an emergence date (found in previous section)
+pupa_df <- inner_join(df, emerged_pupa, by=c("Colony_ID", "Larva_num"))
+
+#count number of available pupa
+count <- pupa_df %>%
+  filter(Instar %in% c("pupa")) %>%
+  distinct(Colony_ID, Larva_num) %>%
+  summarise(num_pupae = n()) 
+count
+
+##NOTE: there are 28 pupa here but 29 total emerged adults in the eclosion rate calculation; 
+# this is because for one larva, we only have the emergence date, so it counts there but not here
+# larva is F1.summer2024-1, larvae num 18
+
+pupa_weight_summarized <- pupa_df %>%
+ filter(Instar %in% c("pupa")) %>%
+ group_by(Instar)%>%
+ summarise(
+   #weight
+   weight_mean=mean(Weight_mg,na.rm=TRUE),
+   weight_sd =sd(Weight_mg,na.rm=TRUE),
+   weight_min = min(Weight_mg,na.rm=TRUE),
+   weight_max = max(Weight_mg,na.rm=TRUE),
+   weight_n = sum(!is.na(Weight_mg))
+ )
+
+pupa_length_summarized <- pupa_df %>%
+   filter(Instar %in% c("pupa")) %>%
+ group_by(Instar)%>%
+ summarise(
+   #length
+   length_mean=mean(Length_mm,na.rm=TRUE),
+   length_sd =sd(Length_mm,na.rm=TRUE),
+   length_min = min(Length_mm,na.rm=TRUE),
+   length_max = max(Length_mm,na.rm=TRUE),
+   length_n = sum(!is.na(Length_mm))
+ )
+
+pupa_width_summarized <- pupa_df %>%
+   filter(Instar %in% c("pupa")) %>%
+ group_by(Instar)%>%
+ summarise(
+   #width
+   width_mean=mean(Width_mm,na.rm=TRUE),
+   width_sd =sd(Width_mm,na.rm=TRUE),
+   width_min = min(Width_mm,na.rm=TRUE),
+   width_max = max(Width_mm,na.rm=TRUE),
+   width_n = sum(!is.na(Width_mm))
+ )
+
+print.data.frame(pupa_weight_summarized)
+print.data.frame(pupa_length_summarized)
+print.data.frame(pupa_width_summarized)
+
+```
+
+# Emergence rates
+```{r}
+
+emergence_rate_df <- larval_durations %>%
+  ungroup() %>%
+  summarise(
+    num_pupated_with_dates = sum(!is.na(pupa_days)),
+    num_pupated = n(),
+    num_emerged = sum(!is.na(emergence_days)),
+    rate = num_emerged / num_pupated
+  )
+emergence_rate_df
+
+```
+
