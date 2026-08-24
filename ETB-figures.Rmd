@@ -1,0 +1,554 @@
+---
+title: "ETB figures"
+output: pdf_document
+date: "2025-11-28"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r libraries}
+library(dplyr)
+library(tidyr)
+library(tidyverse)
+library(ggResidpanel)
+library(outliers)
+library(car)
+library(emmeans)
+library(MASS)
+library(knitr)
+library(mclust)
+library(ggridges)
+library(ggplot2)
+library(gridExtra)
+library(introdataviz)
+library(ggbeeswarm)
+
+
+```
+
+# Figure 3 - Head Capsule/Instars
+
+## Preparing lifestage data
+```{r data}
+### df is for for instar determination
+df<-read.csv("Averaged_HC_instar.csv",stringsAsFactors=FALSE)
+ #determining age of larvae at time of data collection and including it in dataset
+#set head capsule col to numeric data type
+df$mean_HC<-as.numeric(df$mean_HC)
+
+head(df)
+summary(df$Days_Diff)
+
+### df2 is for stats about larval/pupal measurements
+df2<-read.csv("ETB_Data_v6_allpupated.csv",stringsAsFactors=FALSE)
+
+#set measured variables (length, width, weight, surface area) to numeric
+df2$Length_mm<-as.numeric(df2$Length_mm)
+df2$Width_mm<-as.numeric(df2$Width_mm)
+df2$Weight_mg<-as.numeric(df2$Weight_mg)
+df2$head_capsule_mm<-as.numeric(df2$head_capsule_mm)
+#calculate surface area (cylinder; 2pi*r*l + 2pi(r^2))
+df2$radius_mm <- df2$Width_mm / 2
+df2$surface_area_mm2 <- 2*pi*df2$radius_mm*df2$Length_mm + 2*pi*(df2$radius_mm^2)
+#drop any rows without a labeled lifestage (Instar)
+# df2 <- df2 %>%
+#   filter(!is.na(Instar))
+
+
+head(df2)
+summary(df2)
+
+
+```
+
+## Figure 3a
+```{r figure3a}
+ df<-df%>%
+ mutate(log_head_width=log(mean_HC))
+ 
+#Figure 3a
+#histogram of log head capsule width
+figure3a <- ggplot(df,aes(x=log_head_width))+
+ geom_histogram(bins=30,fill= "darkgray",color = "black", linewidth = 0.4, alpha=0.7)+
+ theme_minimal()+
+ labs(
+ title = "A. Head Capsule Width Distribution",
+ x="Log Head Capsule Width (mm)",
+ y="Count"
+ )
+
+figure3a
+```
+
+## Figure 3b
+```{r figure3b}
+# create column with instars and words
+instar_map <- c("1st" = "First",
+                "2nd" = "Second",
+                "3rd" = "Third",
+                "4th" = "Fourth")
+
+df2$instar_word <- instar_map[df2$Instar]
+
+ #convert instar_word to a categorical variable
+ df2$instar_word<-factor(df2$instar_word,levels=c("First","Second","Third","Fourth"))
+
+  #getting head capsule mean and standard deviation for instars
+ hc_summary<-df2 %>%
+   group_by(instar_word) %>%
+   summarise(
+   mean_head=mean(head_capsule_mm,na.rm=TRUE),
+   sd_head =sd(head_capsule_mm,na.rm=TRUE),
+   n = sum(!is.na(head_capsule_mm))
+ )
+ hc_summary <- hc_summary %>%
+   #drop NA instar group for graphing
+  filter(!is.na(instar_word))
+ hc_summary
+ 
+ #Figure 3b
+ #head capsule width +/- standard dev
+ figure3b <- ggplot(hc_summary,aes(x=factor(instar_word),y=mean_head))+
+ geom_col(fill=c("red","yellow", "darkgreen","lightblue"),
+          color = "black",
+          linewidth = 0.4, alpha=0.7)+
+ geom_errorbar(aes(ymin=mean_head-sd_head,ymax=mean_head+sd_head),
+ width=0.2,linewidth=0.4)+
+ theme_minimal()+
+ labs(
+ title = "B. Head Capsule Width by Instar",
+ x="Instar",
+ y="Mean Head Capsule Width (mm)"
+ )
+
+ figure3b
+
+```
+
+# Figure 4 - Larval Consumption
+```{r figure4}
+consumption_data<-read.csv("ETB_consumption.csv",stringsAsFactors=FALSE)
+
+#get summary stats per instar
+ consumption_summary<-consumption_data%>%
+drop_na(lifestage)%>%
+ group_by(Colony, larva_number, lifestage)%>%
+ summarise(
+ total_cons_instar=sum(difference, na.rm=TRUE),
+ n =n()
+  )%>%
+   group_by(lifestage)%>%
+summarise(
+  mean_cons=mean(total_cons_instar, na.rm=TRUE),
+  sd_cons=sd(total_cons_instar,na.rm=TRUE),
+  n=n()
+ )
+ 
+consumption_summary
+
+
+ #get summary stats for 1 larva overall
+ total_cons<-consumption_data%>%
+   group_by(Colony, larva_number)%>%
+   summarise(
+     total_cons=sum(difference, na.rm=TRUE),
+     n=n()
+   )%>%
+   ungroup()%>%
+   summarise(
+     mean=mean(total_cons,na.rm=TRUE),
+     sd=sd(total_cons,na.rm=TRUE),
+     n=n()
+   )
+ total_cons
+
+ #combine instar-specific and overall larva data
+ avg <- data.frame(lifestage = "overall",
+                   mean_cons = total_cons$mean,
+                   sd_cons = total_cons$sd, n=total_cons$n)
+
+ consumption_summary <-  na.omit(consumption_summary)
+ consumption_summary <- rbind(consumption_summary, avg)
+ consumption_summary
+
+ #renaming columns for plotting
+ consumption_summary$instar<-dplyr::recode(consumption_summary$lifestage,
+ `2`="Second",
+ `3`="Third",
+ `4`="Fourth",
+ `overall`="Overall"
+ )
+  #convert instar_word to a categorical variable
+ consumption_summary$instar<-factor(consumption_summary$instar,
+                                    levels=c("Second","Third","Fourth","Overall"))
+
+ figure4 <- ggplot(consumption_summary,aes(x=factor(instar),y=mean_cons))+
+ geom_col(fill=c("yellow", "darkgreen","lightblue", "gray"),
+          color = "black", linewidth = 0.4, alpha=0.7)+
+ geom_errorbar(aes(ymin=mean_cons-sd_cons,ymax=mean_cons+sd_cons),
+ width=0.2,linewidth=0.4)+
+ theme_minimal()+
+ labs(
+ title = "Larval Clover Leaf Consumption",
+ x="Instar",
+ y=expression("Mean Clover Consumed (cm"^" 2)")
+ )
+ figure4
+```
+
+# Figure 5 - Adult Wild vs Lab
+
+## Figure 5a - Weight
+```{r figure5a}
+
+adult_weight<-read.csv("ETB_adultweights.csv",stringsAsFactors=FALSE)
+
+summary(adult_weight)
+summarized <- adult_weight%>%
+  group_by(source, sex)%>%
+  summarize(
+    mean=mean(weight_mg),
+    se=sd(weight_mg) / (n()), 
+    n = n()
+  )
+summarized
+
+summarized_source <- adult_weight%>%
+  group_by(source)%>%
+  summarize(
+    mean=mean(weight_mg),
+    se=sd(weight_mg) / (n()), 
+    n = n()
+  )
+summarized_source
+
+colors <- c("darkorchid4", "orange")
+
+adult_weight$sex<-as.factor(adult_weight$sex)
+dodge <- position_dodge(width = 0.75)
+
+
+figure5a <- ggplot(adult_weight, aes(x=source, y=weight_mg))+
+  theme_minimal() +
+  geom_boxplot(aes(fill = sex), outlier.shape = NA, alpha=0.6) +
+  geom_jitter(aes(fill = sex),
+              position = position_jitterdodge(jitter.width=0.4),
+              shape=21, color="black", size=1.8, alpha=0.3, stroke=0.6)+
+  scale_fill_manual(values = colors) + 
+  scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
+  labs(title = "A. Adult ETB Weight",
+       y = "Weight (mg)") #+
+  # stat_summary(aes(group = sex), fun = mean, geom = "point", size = 2.15,
+  #              position = dodge, color="black") +
+  # stat_summary(aes(group = sex), fun.data = mean_se, geom = "errorbar", width = 0.25,
+  #              position = dodge, color="black")
+figure5a
+
+figure5a_nolegend <- ggplot(adult_weight, aes(x=source, y=weight_mg))+
+  theme_minimal() +
+  geom_boxplot(aes(fill = sex), outlier.shape = NA, alpha=0.6) +
+  geom_jitter(aes(fill = sex),
+              position = position_jitterdodge(jitter.width=0.4),
+              shape=21, color="black", size=1.8, alpha=0.3, stroke=0.6)+
+  scale_fill_manual(values = colors) + 
+  scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
+  labs(title = "A. Adult ETB Weight",
+       y = "Weight (mg)") +
+  theme(legend.position = "none")
+
+#  stat_summary(aes(group = sex), fun = mean, geom = "point", size = 2.15,
+#               position = dodge, color="black") +
+# stat_summary(aes(group = sex), fun.data = mean_se, geom = "errorbar", width = 0.25,
+#               position = dodge, color="black") +
+# 
+# figure5a_nolegend_jitter <- ggplot(adult_weight, aes(x=source, y=weight_mg))+
+#   theme_minimal() +
+#   #geom_boxplot(aes(fill = sex), outlier.shape = NA, alpha=0.6) +
+#   geom_jitter(aes(fill = sex),
+#               position = position_jitterdodge(jitter.width=0.4),
+#               shape=21, color="black", size=1.8, alpha=0.3, stroke=0.6)+
+#   scale_fill_manual(values = colors) + 
+#   scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
+#   labs(title = "Adult ETB Weight",
+#        y = "Weight (mg)") #+
+# #  stat_summary(aes(group = sex), fun = mean, geom = "point", size = 2.15,
+# #               position = dodge, color="black") +
+# # stat_summary(aes(group = sex), fun.data = mean_se, geom = "errorbar", width = 0.25,
+# #               position = dodge, color="black") +
+# #   theme(legend.position = "none")
+# figure5a_nolegend_jitter
+
+
+```
+
+## Figure 5b - Adult Surface Area
+```{r figure5b}
+
+adult_sa<-read.csv("ETB_adultwingdata.csv",stringsAsFactors=FALSE)
+
+summary(adult_sa)
+
+summarized <- adult_sa%>%
+  group_by(source, sex)%>%
+  summarize(
+    mean=mean(wing_SA_cm2),
+    se=sd(wing_SA_cm2) / (n()), 
+    n = n()
+  )
+summarized
+
+summarized_source <- adult_sa%>%
+  group_by(source)%>%
+  summarize(
+    mean=mean(wing_SA_cm2),
+    se=sd(wing_SA_cm2) / (n()), 
+    n = n()
+  )
+summarized_source
+
+colors <- c("darkorchid4", "orange")
+
+figure5b <- ggplot(adult_sa, aes(x=source, y=wing_SA_cm2))+
+  theme_minimal() +
+ geom_boxplot(aes(fill = sex), outlier.shape = NA, alpha=0.6) +
+  geom_jitter(aes(fill = sex),
+              position = position_jitterdodge(jitter.width=0.3),
+              shape=21, color="black", size=1.8, alpha=0.35, stroke=0.6)+
+  scale_fill_manual(values = colors) + 
+  scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
+  labs(title = "B. Adult ETB Surface Area",
+       y = expression("Surface Area (cm"^" 2)")) #+
+  # stat_summary(aes(group = sex), fun = mean, geom = "point", size = 2.15,
+  #               position = dodge, color="black") +
+  # stat_summary(aes(group = sex), fun.data = mean_se, geom = "errorbar", width = 0.25,
+  #             position = dodge, color="black")
+  
+figure5b
+
+# figure5b_jitter <- ggplot(adult_sa, aes(x=source, y=wing_SA_cm2))+
+#   theme_minimal() +
+# # geom_boxplot(aes(fill = sex), outlier.shape = NA, alpha=0.6) +
+#   geom_jitter(aes(fill = sex),
+#               position = position_jitterdodge(jitter.width=0.3),
+#               shape=21, color="black", size=1.8, alpha=0.35, stroke=0.6)+
+#   scale_fill_manual(values = colors) + 
+#   scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
+#   labs(title = "Adult ETB Surface Area",
+#        y = expression("Surface Area (cm"^" 2)")) #+
+#   # stat_summary(aes(group = sex), fun = mean, geom = "point", size = 2.15,
+#   #               position = dodge, color="black") +
+#   # stat_summary(aes(group = sex), fun.data = mean_se, geom = "errorbar", width = 0.25,
+#   #             position = dodge, color="black")
+#   
+# figure5b_jitter
+
+
+grid.arrange(figure5a_nolegend, figure5b, ncol=2, widths=c(0.9,1))
+
+```
+
+# Additional Figures
+
+## Figure 5a - Weight Violin
+```{r figure5a_violin}
+
+##source for violin plot: Nordmann, E., McAleer, P., Toivo, W., Paterson, H. & DeBruine, L. (2022). 
+# Data visualisation using R, for researchers who don't use R. Advances in Methods and Practices 
+#in Psychological Science. https://doi.org/10.1177/25152459221074654
+
+# adult_weight<-read.csv("ETB_adultweights.csv",stringsAsFactors=FALSE)
+# 
+# summary(adult_weight)
+# summarized <- adult_weight%>%
+#   group_by(source, sex)%>%
+#   summarize(
+#     mean=mean(weight_mg),
+#     se=sd(weight_mg) / (n())
+#   )
+# summarized
+# 
+# colors <- c("darkorchid4", "orange")
+# 
+# figure5a_violin <- ggplot(adult_weight, aes(x = source, y = weight_mg, fill = sex)) +
+#   introdataviz::geom_split_violin(alpha = .4, trim = FALSE) +
+#   geom_boxplot(width = .2, alpha = .7, fatten = NULL, show.legend = FALSE) +
+#   stat_summary(fun.data = "mean_se", geom = "pointrange", show.legend = F, 
+#                position = position_dodge(.175), size = 0.3) +
+#   scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
+#   scale_y_continuous(name = "Weight (mg)")+
+#   scale_fill_manual(values = colors, name = "Sex") +
+#     labs(
+#     title = "Adult ETB Weight by Source and Sex"
+#   ) +
+#   theme_minimal()
+# figure5a_violin
+# 
+# figure5a_nolegend_violin <- ggplot(adult_weight, aes(x = source, y = weight_mg, fill = sex)) +
+#   introdataviz::geom_split_violin(alpha = .4, trim = FALSE) +
+#   geom_boxplot(width = .2, alpha = .7, fatten = NULL, show.legend = FALSE) +
+#   stat_summary(fun.data = "mean_se", geom = "pointrange", show.legend = F, 
+#                position = position_dodge(.175), size = 0.3) +
+#   scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
+#   scale_y_continuous(name = "Weight (mg)")+
+#   scale_fill_manual(values = colors) +
+#     labs(
+#     title = "Adult ETB Weight by Source and Sex"
+#   ) +
+#   theme_minimal()+
+#   theme(legend.position = "none")
+# 
+# ```
+# 
+# ## Figure 5b - Wing Surface Area Violin
+# ```{r figure5b_violin}
+# 
+# adult_sa<-read.csv("ETB_adultwingdata.csv",stringsAsFactors=FALSE)
+# 
+# summary(adult_sa)
+# 
+# summarized <- adult_sa%>%
+#   group_by(source, sex)%>%
+#   summarize(
+#     mean=mean(wing_SA_cm2),
+#     se=sd(wing_SA_cm2) / (n())
+#   )
+# summarized
+# 
+# colors <- c("darkorchid4", "orange")
+# 
+# figure5b_violin <- ggplot(adult_sa, aes(x = source, y = wing_SA_cm2, fill = sex)) +
+#   introdataviz::geom_split_violin(alpha = .4, trim = FALSE) +
+#   geom_boxplot(width = .2, alpha = .7, fatten = NULL, show.legend = FALSE) +
+#   stat_summary(fun.data = "mean_se", geom = "pointrange", show.legend = F, 
+#                position = position_dodge(.175), size = 0.3) +
+#   scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
+#   scale_y_continuous(name = expression("Wing Surface Area (cm)"^" 2"))+
+#   scale_fill_manual(values = colors, name = "Sex") +
+#     labs(
+#     title = "Adult ETB Wing Surface Area by Source and Sex"
+#   ) +
+#   theme_minimal()
+# figure5b_violin
+
+```
+
+## Other Instar Data (Weight, Surface Area, Days)
+```{r other figures}
+#getting weight mean and standard deviation for instars
+##note -- SE or SD? paper draft uses SD
+
+#remove larvae with just head capsule data
+# df2_cleaned <- df2%>%
+#   filter(Colony_ID != 0)%>%
+#   mutate(
+#     #not sure how to deal with weights <0.1mg --> here i set them equal to 0.1
+#     Weight_mg = as.numeric(gsub("<", "", Weight_mg)),
+#     Weight_mg = ifelse(is.na(Weight_mg), 0.1, Weight_mg), 
+#     Days_Diff = as.numeric(Days_Diff))
+# 
+#  summary <- df2_cleaned%>%
+#  group_by(instar_word)%>%
+#  summarise(
+#  mean_weight=mean(Weight_mg,na.rm=TRUE),
+#  se_weight=sd(Weight_mg,na.rm=TRUE),
+#  mean_sa=mean(surface_area,na.rm=TRUE),
+#  se_sa=sd(Weight_mg,na.rm=TRUE),
+#  mean_days=mean(Days_Diff,na.rm=TRUE),
+#  se_days=sd(Days_Diff,na.rm=TRUE),
+#  n=n()
+#  )
+#  summary
+#  
+#  #weight +/- standard dev
+#  figure_weight <- ggplot(data = 
+#                            subset(summary,instar_word %in% c("Second", "Third", "Fourth")),
+#                          aes(x=factor(instar_word),y=mean_weight))+
+#  geom_col(fill=c("yellow", "darkgreen","lightblue"),color = "black",
+#           linewidth = 0.4, alpha=0.7)+
+#  geom_errorbar(aes(ymin=mean_weight-se_weight,ymax=mean_weight+se_weight),
+#  width=0.2,linewidth=0.4)+
+#  theme_minimal()+
+#  labs(
+#  title = "Weight by Instar",
+#  x="Instar",
+#  y="Mean Weight (mg)"
+#  )
+#  figure_weight
+#  
+#   #surface area +/- standard dev
+#  figure_sa <- ggplot(data = 
+#                        subset(summary, instar_word %in% c("Second", "Third", "Fourth")),
+#                      aes(x=factor(instar_word),y=mean_sa))+
+#  geom_col(fill=c("yellow", "darkgreen","lightblue"),color = "black",
+#           linewidth = 0.4, alpha=0.7)+
+#  geom_errorbar(aes(ymin=mean_sa-se_sa,ymax=mean_sa+se_sa),
+#  width=0.2,linewidth=0.4)+
+#  theme_minimal()+
+#  labs(
+#  title = "Surface Area by Instar",
+#  x="Instar",
+#  y=expression("Mean Surface Area (mm)"^" 2")
+#  )
+#  figure_sa
+#  
+#   #days +/- standard dev
+#  figure_days <- ggplot(data = 
+#                          subset(summary, instar_word %in% c("Second", "Third", "Fourth")),
+#                        aes(x=factor(instar_word),y=mean_days))+
+#  geom_col(fill=c("yellow", "darkgreen","lightblue"),color = "black", 
+#           linewidth = 0.4, alpha=0.7)+
+#  geom_errorbar(aes(ymin=mean_days-se_days,ymax=mean_days+se_days),
+#  width=0.2,linewidth=0.4)+
+#  theme_minimal()+
+#  labs(
+#  title = "Instar Duration",
+#  x="Instar",
+#  y="Mean Days"
+#  )
+#  figure_days
+#  
+#  #plot together
+#  grid.arrange(figure_weight, figure_sa, figure_days, ncol=3)
+
+
+```
+
+# Saving figures
+```{r saving figures}
+tiff("figure3a.tiff", width = 10, height = 8, units = "cm", res = 350)
+print(figure3a)
+dev.off()
+
+tiff("figure3b.tiff", width = 10, height = 8, units = "cm", res = 350)
+print(figure3b)
+dev.off()
+
+tiff("figure3.tiff", width = 10, height = 5, units = "in", res = 350)
+grid.arrange(figure3a, figure3b, ncol=2)
+dev.off()
+
+tiff("figure4.tiff", width = 10, height = 8, units = "cm", res = 350)
+print(figure4)
+dev.off()
+
+tiff("figure5a.tiff", width = 12, height = 8, units = "cm", res = 350)
+print(figure5a) 
+dev.off()
+
+tiff("figure5b.tiff", width = 12, height = 8, units = "cm", res = 350)
+print(figure5b) 
+dev.off()
+
+tiff("figure5.tiff", width = 12, height = 5, units = "in", res = 350)
+grid.arrange(figure5a_nolegend, figure5b, ncol=2, widths=c(0.9,1))
+dev.off()
+
+```
