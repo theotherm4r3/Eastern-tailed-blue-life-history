@@ -1,0 +1,100 @@
+---
+title: "ETB lifestage duration"
+output: pdf_document
+date: "2025-12-05"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r libraries}
+library(dplyr)
+library(tidyr)
+library(tidyverse)
+library(ggResidpanel)
+library(outliers)
+library(car)
+library(emmeans)
+library(MASS)
+library(knitr)
+library(mclust)
+library(ggridges)
+library(ggplot2)
+library(gridExtra)
+library(introdataviz)
+library(ggbeeswarm)
+library(lubridate)
+
+
+```
+
+# Instar determination
+```{r instar_determination}
+df<-read.csv("Averaged_HC_instar.csv",stringsAsFactors=FALSE)
+
+#set head capsule col to numeric data type
+df$mean_HC<-as.numeric(df$mean_HC)
+
+head(df)
+summary(df$Days_Diff)
+
+#log conversion necessary because of the following reasons:
+#1. Dyar's law (The size of a larval structure (like head capsule width) increases by a roughly constant ratio between successive instars)
+#2. Log-transforming makes data normally distributed
+#3. It improves separation between instars (as smaller instars are tightly bunched while larger ones are spread out)
+#4. It stabilizes variance (with living things, there is increasing variance with size)
+df <- df %>%
+mutate(log_head_width = log(mean_HC))
+ggplot(df, aes(x = log_head_width)) +
+geom_histogram(bins = 30, fill = "skyblue", na.rm=TRUE) +
+theme_minimal()
+
+# look at the distribution of widths, and figure out how many instars exist, when each modeled as a normal (Gaussian) distribution.
+ fit <- Mclust(df$log_head_width, G = 1:8, modelNames = c("E", "V"))
+# fit <- Mclust(df$log_head_width, G = 4, modelNames = c("E", "V"))
+summary(fit, what = "model")
+
+fit$G
+
+# returns the mean of each guassian component and gives growth ratio between successive instars (Dyar's law) - should not be very different
+mu <- sort(fit$parameters$mean)
+exp(diff(mu)) #this is dyar's ratio and variation between instars is small - this is consistent with Dyar's
+
+#assigns instars to all our data
+non_na_rows <- !is.na(df$mean_HC)
+df$instar[non_na_rows] <- order(fit$parameters$mean)[fit$classification]
+
+#plot log histogram with instar colors
+ggplot(df, aes(x = log_head_width, fill = factor(instar))) +
+geom_histogram(bins = 40, position = "identity", alpha = 0.5) +
+theme_minimal() +
+labs(fill = "Instar")
+
+df$instar_word <- dplyr::recode(df$instar,
+`1` = "First",
+`2` = "Second",
+`3` = "Third",
+`4` = "Fourth"
+
+)
+df$instar_word <- factor(df$instar_word, levels = c("First", "Second", "Third", "Fourth"))
+#getting head capsule mean and standard deviation for instars
+hc_summary <- df %>%
+group_by(instar_word) %>%
+summarise(
+mean_head = mean(mean_HC, na.rm = TRUE),
+sd_head = sd(mean_HC, na.rm = TRUE),
+min_head = min(mean_HC, na.rm = TRUE),
+max_head = max(mean_HC, na.rm = TRUE),
+n = n()
+)
+hc_summary
+
+```
