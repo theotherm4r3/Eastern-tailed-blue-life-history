@@ -4,7 +4,7 @@ Eastern tailed-blues (_Cupido comyntas_; ETBs) are small blue butterflies common
 **DOI**: https://doi.org/10.18473/lepi.80i2.a2
 
 ## What is this repo? 
-This repo contains the raw data and R scripts used for data analysis in this project. We measured the head capsule width, body length, body width, weight, and amount (surface area and mass) of clover leaves consumed for captive-reared ETB larvae, as well as the wing surface area and weight for female and male captive-reared and wild-caught adults. Using this data, we found that ETBs typically have four larval instars and established the average head capsule width, weight, and surface area for each instar. We also found that wild-caught adults had a significantly greater mass than lab-reared adults. This data will be used to benchmark ETB responses to insecticide exposure as a surrogate for listed Lycaenids. 
+This repo contains the raw data (collected by Luke, Daffa, and myself) and R scripts (written by me) for data analysis in this project. We measured the head capsule width, body length, body width, weight, and amount (surface area and mass) of clover leaves consumed for captive-reared ETB larvae, as well as the wing surface area and weight for female and male captive-reared and wild-caught adults. Using this data, we found that ETBs typically have four larval instars and established the average head capsule width, weight, and surface area for each instar. We also found that wild-caught adults had a significantly greater mass than lab-reared adults. This data will be used to benchmark ETB responses to insecticide exposure as a surrogate for listed Lycaenids. 
 
 ## File descriptions if you really want to know
 code: 
@@ -21,4 +21,4 @@ raw_data:
 
 
 ## Acknowledgements
-This project was a group effort! The authors of the paper ([DOI above](https://doi.org/10.18473/lepi.80i2.a2)) are Luke Humke, Margaret Kato, Daffa Villandiar, Michael Adu-Brew, and Niranjana Krishnan.  
+This project was a group effort! The authors of the paper ([DOI above](https://doi.org/10.18473/lepi.80i2.a2)) are Luke Humke, Margaret Kato, Daffa Villandiar, Michael Adu-Brew, and Niranjana Krishnan. 
