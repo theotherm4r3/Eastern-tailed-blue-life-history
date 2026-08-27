@@ -8,17 +8,25 @@ This repo contains the raw data (collected by Luke, Daffa, and myself) and R scr
 
 ## File descriptions if you really want to know
 code: 
-- ETB-analysis-final.Rmd:
-- ETB-data-cleaning.Rmd:
-- ETB-figures.Rmd:
+- ETB-analysis-final.Rmd: primary file for analysis of each life stage's duration and characteristics (head capsule width, surface area, weight)
+- ETB-data-cleaning.Rmd: used to compute Dyar's ratio for each successive measurement per larvae
+ (new head capsule width / old head capsule width; >1.3 indicates an instar change)
+- ETB-figures.Rmd: 
 - ETB-instar-analysis.Rmd:
 
 raw_data:
-- ETB_Data_v9_pupated.csv
-- ETB_adultweights.csv
-- ETB_adultwingdata.csv
-- ETB_consumption.csv
+- ETB_Data_v9_pupated.csv: 
+- ETB_adultweights.csv:
+- ETB_adultwingdata.csv:
+- ETB_consumption.csv:
 
+derived_data:
+- Averaged_HC_instar.csv: 
+- ETB_Data_v10_pupated.csv:
+- HC_estimate_instar_ALL_DATA2.csv: initial calculation of Dyar's ratio
+- HC_estimate_instar_ALL_DATA_CLEANED.csv:
+- HC_estimate_instar_ALL_DATA_FINAL.csv:
+- larval_dirations.csv: 
 
 ## Acknowledgements
 This project was a group effort! The authors of the paper ([DOI above](https://doi.org/10.18473/lepi.80i2.a2)) are Luke Humke, Margaret Kato, Daffa Villandiar, Michael Adu-Brew, and Niranjana Krishnan. 
