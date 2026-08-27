@@ -37,10 +37,16 @@ library(lubridate)
 
 # Preparing lifestage data
 ```{r data prep}
-df<-read.csv("ETB_Data_v6_allpupated.csv",stringsAsFactors=FALSE)
+df<-read.csv("ETB_Data_v10_pupated.csv",stringsAsFactors=FALSE)
 
-#drop 0 colony (dead first instars; head capsule data only)
-df <- df[df$Colony_ID != "firstinstars.2025", ]
+
+#larvae in all data dataset
+num_larvae <- df %>%
+  filter(Instar %in% c("1st", "2nd", "3rd", "4th")) %>%
+  group_by(Colony_ID, Larva_num) %>%
+  summarize(larva_count = n())
+  
+num_larvae
 
 #set data type of date hatched and date of data collection to date
 df$Date_hatch<-as.Date(df$Date_hatch,format="%m/%d/%Y")
@@ -63,6 +69,35 @@ df$surface_area_mm2 <- 2*pi*df$radius_mm*df$Length_mm + 2*pi*(df$radius_mm^2)
 df$Instar <- trimws(df$Instar)     
 df$Instar <- tolower(df$Instar)
 
+#get head capsule summary BEFORE dropping dead first instar head capsule data
+hc_width_summarized <- df %>%
+ filter(Instar %in% c("1st","2nd","3rd","4th")) %>%
+ group_by(Instar)%>%
+ summarise(
+   #hc
+   hc_mean=mean(head_capsule_mm,na.rm=TRUE),
+   hc_sd =sd(head_capsule_mm,na.rm=TRUE),
+   hc_min = min(head_capsule_mm,na.rm=TRUE),
+   hc_max = max(head_capsule_mm,na.rm=TRUE),
+   hc_n = sum(!is.na(head_capsule_mm))
+ )
+print.data.frame(hc_width_summarized)
+
+#get info about head capsule change across consecutive days, calculated as % diff
+hc_change_per_instar <- df %>%
+  group_by(Colony_ID, Larva_num, Instar) %>%
+  filter(!is.na(head_capsule_mm)) %>%
+  arrange(Date_collected) %>%
+  summarise(
+    percent_diff_from_last_measurement = abs((head_capsule_mm - lag(head_capsule_mm)) / lag(head_capsule_mm))
+  ) %>%
+  arrange(percent_diff_from_last_measurement)
+
+#print.data.frame(hc_change_per_instar)
+
+#drop 0 colony (dead first instars; head capsule data only)
+df <- df %>% filter(Colony_ID != "firstinstars.2025")
+
 head(df)
 summary(df)
 write.csv(df, "days_diff_updated.csv", row.names = FALSE)
@@ -80,6 +115,22 @@ write.csv(df, "days_diff_updated.csv", row.names = FALSE)
 # 
 # df_check
 
+
+#How many larvae are we working with? in HC dataset
+num_larvae_HC <- df %>%
+  filter(Instar %in% c("1st", "2nd", "3rd", "4th")) %>%
+  group_by(Colony_ID, Larva_num) %>%
+  summarize(larva_count = n())
+  
+num_larvae_HC
+
+#larvae in all data dataset
+num_larvae <- df %>%
+  filter(Instar %in% c("1st", "2nd", "3rd", "4th")) %>%
+  group_by(Colony_ID, Larva_num) %>%
+  summarize(larva_count = n())
+  
+num_larvae
 
 ```
 
@@ -213,7 +264,7 @@ overall_duration <- larval_durations %>%
     overall_min = min(hatching_to_adult, na.rm=TRUE),
     overall_max = max(hatching_to_adult, na.rm=TRUE),
     overall_n = sum(!is.na(hatching_to_adult)),
-    mean_female = mean(hatching_to_adult, na.rm=TRUE),
+    #mean_female = mean(hatching_to_adult, na.rm=TRUE),
   )
 
 overall_duration_by_sex <- larval_durations %>%
@@ -294,6 +345,13 @@ print.data.frame(length_summarized)
 print.data.frame(width_summarized)
 print.data.frame(surface_area_summarized)
 
+#how many larvae was that?
+num_larvae_total <- df %>%
+  group_by(Colony_ID, Larva_num)
+  
+total <- n_groups(num_larvae_total)
+
+total
 
 #pupa -- use only successfully emerged pupa
 #select only pupa with an emergence date (found in previous section)

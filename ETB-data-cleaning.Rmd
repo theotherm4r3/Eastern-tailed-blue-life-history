@@ -1,0 +1,161 @@
+---
+title: "ETB-data-cleaning"
+output: pdf_document
+date: "2026-02-08"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r libraries}
+library(dplyr)
+library(tidyr)
+
+
+###TEST
+CHECK<-read.csv("HC estimate instar_ALL DATA.xlsx - HC estimate instar_ALL DATA.csv",stringsAsFactors=FALSE)
+
+check <- CHECK %>% group_by(
+  Colony_ID, Larva_num
+)
+
+num_groups <- n_groups(check)
+   
+print(num_groups)   
+
+allpupated<-read.csv("ETB_Data_v6_allpupated (2).csv",stringsAsFactors=FALSE)
+
+allpupated <- allpupated %>% group_by(
+  Colony_ID, Larva_num
+)
+
+num_groups_allpupated <- n_groups(allpupated)
+   
+print(num_groups_allpupated)   
+
+                
+```
+
+## Data
+
+You can also embed plots, for example:
+
+```{r data}
+df<-read.csv("ETB_Data_v9_pupated.csv",stringsAsFactors=FALSE)
+head(df)
+
+#set data type of date hatched and date of data collection to date
+df$Date_hatch<-as.Date(df$Date_hatch,format="%m/%d/%Y")
+df$Date_collected <-as.Date(df$Date_collected,format="%m/%d/%Y")
+
+#create new column for days between each measurement and hatching date
+df$Days_Diff<-df$Date_collected-df$Date_hatch
+df$Days_Diff<-as.numeric(df$Days_Diff)
+
+#set other measured variables (length, width, weight, surface area) to numeric
+df$Length_mm<-as.numeric(df$Length_mm)
+df$Width_mm<-as.numeric(df$Width_mm)
+df$Weight_mg<-as.numeric(df$Weight_mg)
+df$head_capsule_mm<-as.numeric(df$head_capsule_mm)
+
+#drop NA head capsule measurements
+df <- df %>% filter(!is.na(head_capsule_mm))
+
+```
+```{r analysis}
+#get cols of interests
+df <- df %>%
+  dplyr::select(
+    Colony_ID, Larva_num, Date_collected, head_capsule_mm
+  )
+
+#calculate Dyar's ratio (current measurement / previous measurement) for each reading
+#a measurement complies with Dyar's ratio (e.g. there is a change in instar) if the ratio is greater than 1.3
+df <- df %>%
+  group_by(Colony_ID, Larva_num) %>%
+  arrange(Date_collected, .by_group = TRUE) %>%
+  mutate(dyar_ratio = head_capsule_mm / lag(head_capsule_mm)) %>%
+  ungroup() %>%
+  mutate(
+    comply_Dyar = dyar_ratio > 1.3
+  )
+
+write.csv(df, "HC_estimate_instar_ALL_DATA2.csv", row.names = FALSE)
+
+#left join the previous head capsule assumptions to the new ALL_DATA spreadsheet
+old_instar_predictions<-read.csv("HC estimate instar_ALL DATA.csv",stringsAsFactors=FALSE)
+old_instar_predictions$Date_collected <-as.Date(old_instar_predictions$Date_collected,format="%m/%d/%Y")
+
+joined_ALL_DATA <- left_join(df, 
+                             select(old_instar_predictions, "Colony_ID", "Larva_num", "Date_collected", "dyar_ratio", "comply_Dyar", "my_estimates", "notes"), by = c("Colony_ID", "Larva_num", "Date_collected"))
+
+write.csv(joined_ALL_DATA, "HC_estimate_instar_ALL_DATA_FINAL.csv", row.names = FALSE)
+
+#in the original old_instar_predictions, instars are manually assigned and weird readings (head capsule shrunk or grew significantly between days) are excluded
+#any larva with no readings exceeding Dyar's ratio were also excluded 
+# because this means they never changed instar
+
+#I just copied these predictions over using the join and deleted the same data (HC_estimate_instar_ALL_DATA_FINAL_ANNOTATED.csv). none of the added data needed to be deleted (see blue rows)
+
+#the new spreadsheet with the data deleted is called HC_estimate_instar_All_DATA_CLEANED.xlsx
+
+#this spreadsheet is converted to a csv for the next steps
+
+HC_estimate_instar_cleaned<-read.csv("HC_estimate_instar_ALL_DATA_CLEANED.csv",stringsAsFactors=FALSE)
+old_instar_predictions$Date_collected <-as.Date(old_instar_predictions$Date_collected,format="%m/%d/%Y")
+
+#note that in the Excel version of the HC_estimate_instar_ALL_DATA_CLEANED.csv, the new measurements added are colored blue.
+#there are only 5 bc the last one didn't have a HC measurement
+
+#how many head capsules are we working with?
+HC_total <- HC_estimate_instar_cleaned %>%
+  summarise(non_na_hc_count = sum(!is.na(head_capsule_mm)))
+
+HC_total
+
+##generate averaged HC measurements from cleaned HC data
+averaged_HC_instar <- HC_estimate_instar_cleaned %>% 
+  group_by(Colony_ID, Larva_num, my_estimates) %>%
+  summarise(
+    mean_HC = mean(head_capsule_mm, na.rm = TRUE),
+    percent_variation = (max(head_capsule_mm, na.rm = TRUE) - min(head_capsule_mm, na.rm = TRUE)) / min(head_capsule_mm, na.rm = TRUE)
+  ) %>%
+  rename(instar_estimate = my_estimates)
+
+#this is our final file used for instar analysis :D
+write.csv(averaged_HC_instar, "Averaged_HC_instar.csv", row.names = FALSE)
+
+#and ETB_Data_v10_pupated.csv is the cleaned version
+
+summary <-averaged_HC_instar %>%
+  group_by(instar_estimate) %>%
+  summarise(
+    mean_head = mean(mean_HC),
+    sd_head = sd(mean_HC),
+    min = min(mean_HC),
+    max = max(mean_HC),
+    n = n()
+  )
+
+summary
+
+##how much variation within each instar?
+variation_sum <- averaged_HC_instar %>%
+  ungroup() %>%
+  summarise(
+    min_var = min(percent_variation),
+    max_var = max(percent_variation)
+  )
+
+variation_sum
+  
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.

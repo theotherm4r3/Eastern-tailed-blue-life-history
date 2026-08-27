@@ -48,7 +48,7 @@ head(df)
 summary(df$Days_Diff)
 
 ### df2 is for stats about larval/pupal measurements
-df2<-read.csv("ETB_Data_v6_allpupated.csv",stringsAsFactors=FALSE)
+df2<-read.csv("ETB_Data_v10_pupated.csv",stringsAsFactors=FALSE)
 
 #set measured variables (length, width, weight, surface area) to numeric
 df2$Length_mm<-as.numeric(df2$Length_mm)
@@ -61,6 +61,10 @@ df2$surface_area_mm2 <- 2*pi*df2$radius_mm*df2$Length_mm + 2*pi*(df2$radius_mm^2
 #drop any rows without a labeled lifestage (Instar)
 # df2 <- df2 %>%
 #   filter(!is.na(Instar))
+
+#clean Instar col by removing whitespace
+df2$Instar <- trimws(df2$Instar)     
+df2$Instar <- tolower(df2$Instar)
 
 
 head(df2)
@@ -83,7 +87,13 @@ figure3a <- ggplot(df,aes(x=log_head_width))+
  title = "A. Head Capsule Width Distribution",
  x="Log Head Capsule Width (mm)",
  y="Count"
- )
+ )+
+  theme(
+     plot.margin = margin(t = 5, r = 15, b = 5, l = 5, unit = "pt"),
+    plot.title = element_text(size = 10),
+     axis.text = element_text(size = 8),
+     axis.title = element_text(size = 9)
+  )
 
 figure3a
 ```
@@ -127,10 +137,23 @@ df2$instar_word <- instar_map[df2$Instar]
  title = "B. Head Capsule Width by Instar",
  x="Instar",
  y="Mean Head Capsule Width (mm)"
- )
+ )+
+  theme(
+     plot.margin = margin(t = 5, r = 5, b = 5, l = -5, unit = "pt"),
+     plot.title = element_text(size = 10),
+     axis.text = element_text(size = 8),
+     axis.title = element_text(size = 9)
+  )
 
  figure3b
+ 
+ count_larva <- df2 %>%
+     filter(Instar %in% c("1st", "2nd", "3rd", "4th")) %>%
+   group_by(Colony_ID, Larva_num)
 
+total <- n_groups(count_larva)
+
+total
 ```
 
 # Figure 4 - Larval Consumption
@@ -200,7 +223,13 @@ consumption_summary
  title = "Larval Clover Leaf Consumption",
  x="Instar",
  y=expression("Mean Clover Consumed (cm"^" 2)")
- )
+ )+
+  theme(
+     plot.title = element_text(size = 10),
+     axis.text = element_text(size = 8),
+     axis.title = element_text(size = 9)
+  )
+ 
  figure4
 ```
 
@@ -262,7 +291,12 @@ figure5a_nolegend <- ggplot(adult_weight, aes(x=source, y=weight_mg))+
   scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
   labs(title = "A. Adult ETB Weight",
        y = "Weight (mg)") +
-  theme(legend.position = "none")
+  theme(legend.position = "none",
+        plot.margin = margin(t = 5, r = 15, b = 5, l = 5, unit = "pt"),
+            plot.title = element_text(size = 10),
+     axis.text = element_text(size = 8),
+     axis.title = element_text(size = 9)
+  )
 
 #  stat_summary(aes(group = sex), fun = mean, geom = "point", size = 2.15,
 #               position = dodge, color="black") +
@@ -325,7 +359,16 @@ figure5b <- ggplot(adult_sa, aes(x=source, y=wing_SA_cm2))+
   scale_fill_manual(values = colors) + 
   scale_x_discrete(name = "ETB Source", labels = c("Lab", "Wild")) +
   labs(title = "B. Adult ETB Surface Area",
-       y = expression("Surface Area (cm"^" 2)")) #+
+       y = expression("Surface Area (cm"^" 2)"))+
+  theme(
+      plot.margin = margin(t = 5, r = 0, b = 5, l = -5, unit = "pt"),
+          plot.title = element_text(size = 10),
+     axis.text = element_text(size = 8),
+     axis.title = element_text(size = 9)
+  )
+
+
+#+
   # stat_summary(aes(group = sex), fun = mean, geom = "point", size = 2.15,
   #               position = dodge, color="black") +
   # stat_summary(aes(group = sex), fun.data = mean_se, geom = "errorbar", width = 0.25,
@@ -531,11 +574,11 @@ tiff("figure3b.tiff", width = 10, height = 8, units = "cm", res = 350)
 print(figure3b)
 dev.off()
 
-tiff("figure3.tiff", width = 10, height = 5, units = "in", res = 350)
+tiff("figure3.tiff", width = 2200, height = 1100, units = "px", res = 350)
 grid.arrange(figure3a, figure3b, ncol=2)
 dev.off()
 
-tiff("figure4.tiff", width = 10, height = 8, units = "cm", res = 350)
+tiff("figure4.tiff", width = 1000, height = 800, units = "px", res = 350)
 print(figure4)
 dev.off()
 
@@ -547,7 +590,7 @@ tiff("figure5b.tiff", width = 12, height = 8, units = "cm", res = 350)
 print(figure5b) 
 dev.off()
 
-tiff("figure5.tiff", width = 12, height = 5, units = "in", res = 350)
+tiff("figure5.tiff", width = 2200, height = 1100, units = "px", res = 350)
 grid.arrange(figure5a_nolegend, figure5b, ncol=2, widths=c(0.9,1))
 dev.off()
 
