@@ -17,29 +17,6 @@ When you click the **Knit** button a document will be generated that includes bo
 ```{r libraries}
 library(dplyr)
 library(tidyr)
-
-
-###TEST
-CHECK<-read.csv("HC estimate instar_ALL DATA.xlsx - HC estimate instar_ALL DATA.csv",stringsAsFactors=FALSE)
-
-check <- CHECK %>% group_by(
-  Colony_ID, Larva_num
-)
-
-num_groups <- n_groups(check)
-   
-print(num_groups)   
-
-allpupated<-read.csv("ETB_Data_v6_allpupated (2).csv",stringsAsFactors=FALSE)
-
-allpupated <- allpupated %>% group_by(
-  Colony_ID, Larva_num
-)
-
-num_groups_allpupated <- n_groups(allpupated)
-   
-print(num_groups_allpupated)   
-
                 
 ```
 
