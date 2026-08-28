@@ -6,7 +6,7 @@ Eastern tailed-blues (_Cupido comyntas_; ETBs) are small blue butterflies common
 ## What is this repo? 
 This repo contains the raw data (collected by Luke, Daffa, and me) and R scripts (written by me) for data analysis in this project. We measured the head capsule width, body length, body width, weight, and amount (surface area) of clover leaves consumed for captive-reared ETB larvae, as well as the wing surface area and weight for female and male captive-reared and wild-caught adults. Using this data, we found that ETBs typically have four larval instars and established the average head capsule width, weight, and surface area for each instar. We also found that wild-caught adults had a significantly greater mass than lab-reared adults. This data will be used to benchmark ETB responses to insecticide exposure as a surrogate for listed Lycaenids. 
 
-## File descriptions if you really want to know
+## What are the files?
 code: 
 - _ETB-analysis-final.Rmd_: primary file for analysis of each life stage's duration and characteristics (head capsule width, surface area, weight)
 - _ETB-data-cleaning.Rmd_: used to compute Dyar's ratio for each successive measurement per larva
