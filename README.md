@@ -27,7 +27,7 @@ derived_data:
 - HC estimate instar_ALL DATA2.csv: calculations of Dyar's ratio with most recent data (ETB_Data_v9_pupated.csv)
 - HC_estimate_instar_ALL_DATA_FINAL.csv: calculations of Dyar's ratio with most recent data (HC estimate instar_ALL DATA2.csv) and old annotations (HC estimate_ALL DATA.csv)
 - HC_estimate_instar_ALL_DATA_CLEANED.csv: calculations of Dyar's ratio with most recent data and all excluded measurements removed; this was done manually using HC_estimate_instar_ALL_DATA_FINAL.csv
-- larval_dirations.csv: 
+- larval_durations.csv: intermediate file giving number of days from each successive instar to the next per larva
 
 ## Acknowledgements
 This project was a group effort! The authors of the paper ([DOI above](https://doi.org/10.18473/lepi.80i2.a2)) are Luke Humke, Margaret Kato, Daffa Villandiar, Michael Adu-Brew, and Niranjana Krishnan. 
