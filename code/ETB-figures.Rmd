@@ -566,32 +566,63 @@ grid.arrange(figure5a_nolegend, figure5b, ncol=2, widths=c(0.9,1))
 
 # Saving figures
 ```{r saving figures}
-tiff("figure3a.tiff", width = 10, height = 8, units = "cm", res = 350)
+# tiff("figure3a.tiff", width = 10, height = 8, units = "cm", res = 350)
+# print(figure3a)
+# dev.off()
+# 
+# tiff("figure3b.tiff", width = 10, height = 8, units = "cm", res = 350)
+# print(figure3b)
+# dev.off()
+# 
+# tiff("figure3.tiff", width = 2200, height = 1100, units = "px", res = 350)
+# grid.arrange(figure3a, figure3b, ncol=2)
+# dev.off()
+# 
+# tiff("figure4.tiff", width = 1000, height = 800, units = "px", res = 350)
+# print(figure4)
+# dev.off()
+# 
+# tiff("figure5a.tiff", width = 12, height = 8, units = "cm", res = 350)
+# print(figure5a) 
+# dev.off()
+# 
+# tiff("figure5b.tiff", width = 12, height = 8, units = "cm", res = 350)
+# print(figure5b) 
+# dev.off()
+# 
+# tiff("figure5.tiff", width = 2200, height = 1100, units = "px", res = 350)
+# grid.arrange(figure5a_nolegend, figure5b, ncol=2, widths=c(0.9,1))
+# dev.off()
+
+```
+
+# Saving figures as svg
+```{r saving-svg-figures}
+svg("figure3a.svg", width = 10/2.54, height = 8/2.54)
 print(figure3a)
 dev.off()
 
-tiff("figure3b.tiff", width = 10, height = 8, units = "cm", res = 350)
+svg("figure3b.svg", width = 10/2.54, height = 8/2.54)
 print(figure3b)
 dev.off()
 
-tiff("figure3.tiff", width = 2200, height = 1100, units = "px", res = 350)
-grid.arrange(figure3a, figure3b, ncol=2)
+svg("figure3.svg", width = 2200/350, height = 1100/350)
+grid.arrange(figure3a, figure3b, ncol = 2)
 dev.off()
 
-tiff("figure4.tiff", width = 1000, height = 800, units = "px", res = 350)
+svg("figure4.svg", width = 1000/350, height = 800/350)
 print(figure4)
 dev.off()
 
-tiff("figure5a.tiff", width = 12, height = 8, units = "cm", res = 350)
-print(figure5a) 
+svg("figure5a.svg", width = 12/2.54, height = 8/2.54)
+print(figure5a)
 dev.off()
 
-tiff("figure5b.tiff", width = 12, height = 8, units = "cm", res = 350)
-print(figure5b) 
+svg("figure5b.svg", width = 12/2.54, height = 8/2.54)
+print(figure5b)
 dev.off()
 
-tiff("figure5.tiff", width = 2200, height = 1100, units = "px", res = 350)
-grid.arrange(figure5a_nolegend, figure5b, ncol=2, widths=c(0.9,1))
+svg("figure5.svg", width = 2200/350, height = 1100/350)
+grid.arrange(figure5a_nolegend, figure5b, ncol = 2, widths = c(0.9, 1))
 dev.off()
-
 ```
