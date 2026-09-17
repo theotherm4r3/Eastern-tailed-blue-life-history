@@ -28,6 +28,3 @@ derived_data: intermediate files generated during data analysis
 - _HC_estimate_instar_ALL_DATA_FINAL.csv_: calculations of Dyar's ratio with most recent data (HC estimate instar_ALL DATA2.csv) and old annotations (HC estimate_ALL DATA.csv)
 - _HC_estimate_instar_ALL_DATA_CLEANED.csv_: calculations of Dyar's ratio with most recent data and all excluded measurements removed; this was done manually using HC_estimate_instar_ALL_DATA_FINAL.csv
 - larval_durations.csv: intermediate file giving number of days from each successive instar to the next per larva
-
-## Acknowledgements
-This project was a group effort! The authors of the paper ([DOI above](https://doi.org/10.18473/lepi.80i2.a2)) are Luke Humke, Margaret Kato, Daffa Villandiar, Michael Adu-Brew, and Niranjana Krishnan. 
