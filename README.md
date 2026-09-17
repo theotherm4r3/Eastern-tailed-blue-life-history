@@ -4,7 +4,7 @@ Eastern tailed-blues (_Cupido comyntas_; ETBs) are small blue butterflies common
 **Citation**: Humke, L., Kato, M., Villandiar, D., Adu-Brew, M., & Krishnan, N. (2026). Development of laboratory rearing methods and generation of life cycle data for the eastern tailed-blue butterflies cupido comyntas(Lycaenidae: Polyommatinae). The Journal of the Lepidopterists’ Society, 80(2). [https://doi.org/10.18473/lepi.80i2.a2](https://doi.org/10.18473/lepi.80i2.a2)
 
 ## What is this repo? 
-This repo contains the raw data and data analysis/visualization scripts used for this project. 
+This repo contains the raw data and data analysis/visualization scripts for this project. 
 
 ## What are the files?
 code: 
